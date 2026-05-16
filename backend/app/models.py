@@ -109,6 +109,10 @@ class AnalysisResponse(BaseModel):
     # Metadata
     processing_time_seconds: float
     agents_executed: list[str]  # For transparency
+    
+    # Cache metadata (optional)
+    from_cache: bool = False
+    cache_age_seconds: Optional[float] = None
 
 
 class ErrorResponse(BaseModel):

@@ -85,33 +85,99 @@ def orchestrator_agent(state: AgentState) -> AgentState:
     - Output: Updated state (partial update, will be merged)
     
     Flow:
-    1. Validate ticker with yfinance
+    1. Validate ticker with yfinance (supports US, Indian, and global markets)
     2. Ask LLM to create research plan
     3. Update state with findings
+    
+    Supported Markets:
+    - US: AAPL, TSLA, GOOGL (default)
+    - India NSE: RELIANCE.NS, TCS.NS, INFY.NS
+    - India BSE: RELIANCE.BO, TCS.BO
     """
     
     ticker = state["ticker"]
-    messages = state.get("messages", [])
     
-    messages.append(f"Orchestrator: Analyzing {ticker}")
+    # Only log if this is the first execution (prevent duplicates)
+    if "orchestrator" in state.get("agents_completed", []):
+        return {}  # Already ran, skip
+    
+    messages = []
+    messages.append(f"🎯 Starting analysis for {ticker}")
     
     try:
-        # ==================== STEP 1: Validate with yfinance ====================
-        stock = yf.Ticker(ticker)
+        # ==================== STEP 1: Smart Ticker Detection ====================
+        
+        original_ticker = ticker
+        validated_ticker = ticker
+        market_hint = None  # US, NSE, or BSE
+        
+        # Determine market based on ticker format
+        if '.NS' in ticker or '.BO' in ticker:
+            # Already has Indian market suffix
+            validated_ticker = ticker
+            market_hint = "India (NSE)" if '.NS' in ticker else "India (BSE)"
+        elif '.' not in ticker:
+            # No suffix - could be US or Indian
+            # Simple heuristic: Common Indian stocks vs US stocks
+            # This is a lightweight check before hitting API
+            indian_majors = [
+                'RELIANCE', 'TCS', 'INFY', 'WIPRO', 'HDFCBANK', 'ICICIBANK',
+                'TATAMOTORS', 'TATASTEEL', 'ITC', 'BHARTIARTL', 'SBIN', 'AXISBANK',
+                'KOTAKBANK', 'LT', 'HINDUNILVR', 'MARUTI', 'BAJFINANCE', 'ASIANPAINT'
+            ]
+            
+            if ticker.upper() in indian_majors:
+                # Likely Indian stock - add .NS suffix
+                validated_ticker = f"{ticker}.NS"
+                market_hint = "India (NSE - auto-detected)"
+            else:
+                # Assume US market (most common)
+                validated_ticker = ticker
+                market_hint = "US"
+        else:
+            # Has some other suffix (e.g., .L for London, .T for Tokyo)
+            validated_ticker = ticker
+            market_hint = "International"
+        
+        if market_hint and market_hint.startswith("India"):
+            messages.append(f"🇮🇳 {market_hint}")
+        
+        # ==================== STEP 2: Single API Validation ====================
+        stock = yf.Ticker(validated_ticker)
         info = stock.info
         
-        # Check if ticker is valid (yfinance returns empty dict for invalid tickers)
+        # Check if ticker is valid
         if not info or "symbol" not in info:
-            return {
-                "company_name": None,
-                "research_plan": None,
-                "messages": messages + [f"Orchestrator: Invalid ticker {ticker}"],
-                "errors": [f"Invalid ticker: {ticker}"],
-                "should_continue": False,  # Stop the graph
-                "agents_completed": ["orchestrator"],
-            }
+            # If our auto-detection failed, provide helpful error
+            if market_hint == "India (NSE - auto-detected)":
+                # Try BSE as fallback (only if NSE auto-detection failed)
+                fallback_ticker = f"{original_ticker}.BO"
+                stock = yf.Ticker(fallback_ticker)
+                info = stock.info
+                
+                if info and "symbol" in info:
+                    validated_ticker = fallback_ticker
+                    messages.append(f"🇮🇳 India (BSE - fallback)")
+                else:
+                    return {
+                        "company_name": None,
+                        "research_plan": None,
+                        "messages": messages + [f"❌ Invalid ticker: {original_ticker}"],
+                        "errors": [f"Invalid ticker: {original_ticker}. For Indian stocks, use format: RELIANCE.NS (NSE) or RELIANCE.BO (BSE)"],
+                        "should_continue": False,
+                        "agents_completed": ["orchestrator"],
+                    }
+            else:
+                return {
+                    "company_name": None,
+                    "research_plan": None,
+                    "messages": messages + [f"❌ Invalid ticker: {validated_ticker}"],
+                    "errors": [f"Invalid ticker: {validated_ticker}"],
+                    "should_continue": False,
+                    "agents_completed": ["orchestrator"],
+                }
         
-        company_name = info.get("longName") or info.get("shortName") or ticker
+        company_name = info.get("longName") or info.get("shortName") or validated_ticker
         
         # ==================== STEP 2: Create Research Plan ====================
         llm = get_llm()
@@ -122,11 +188,11 @@ def orchestrator_agent(state: AgentState) -> AgentState:
         # Extract text from LLM response
         plan = response.content
         
-        messages.append(f"Orchestrator: Company is {company_name}")
-        messages.append(f"Orchestrator: Research plan created")
+        messages.append(f"✓ Validated: {company_name}")
         
         # ==================== STEP 3: Return State Update ====================
         return {
+            "ticker": validated_ticker,  # Update with validated ticker (e.g., RELIANCE.NS)
             "company_name": company_name,
             "research_plan": plan,
             "messages": messages,

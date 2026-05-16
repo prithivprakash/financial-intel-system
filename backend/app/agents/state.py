@@ -101,7 +101,7 @@ def create_initial_state(ticker: str) -> AgentState:
         "sentiment_reasoning": None,
         "risk_flags": [],
         "final_report": None,
-        "messages": [f"Initializing analysis for {ticker}"],
+        "messages": [],  # Start with empty messages - agents will add their own
         "agents_completed": [],
         "errors": [],
         "timestamp": datetime.now(),

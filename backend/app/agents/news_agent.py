@@ -89,9 +89,8 @@ def news_agent(state: AgentState) -> AgentState:
     
     ticker = state["ticker"]
     company_name = state.get("company_name", ticker)
-    messages = state.get("messages", [])
     
-    messages.append(f"News Agent: Searching news for {company_name}")
+    messages = [f"📰 Searching news for {company_name}"]
     
     try:
         # ==================== STEP 1: Search Tavily ====================
@@ -126,15 +125,14 @@ def news_agent(state: AgentState) -> AgentState:
             }
             articles.append(article)
         
-        messages.append(f"News Agent: Found {len(articles)} articles")
-        
-        # Count sentiment distribution
+        # Count sentiment distribution for logging
         sentiment_counts = {
             "positive": sum(1 for a in articles if a["sentiment"] == "positive"),
             "negative": sum(1 for a in articles if a["sentiment"] == "negative"),
             "neutral": sum(1 for a in articles if a["sentiment"] == "neutral"),
         }
-        messages.append(f"News Agent: Sentiment - {sentiment_counts}")
+        
+        messages.append(f"✓ Found {len(articles)} articles ({sentiment_counts['positive']}+ {sentiment_counts['negative']}- {sentiment_counts['neutral']}○)")
         
         # ==================== STEP 3: Return State Update ====================
         return {

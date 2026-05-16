@@ -184,9 +184,8 @@ def synthesis_agent(state: AgentState) -> AgentState:
     
     ticker = state["ticker"]
     company_name = state.get("company_name", ticker)
-    messages = state.get("messages", [])
     
-    messages.append(f"Synthesis Agent: Creating final report for {ticker}")
+    messages = [f"📝 Generating final report for {ticker}"]
     
     try:
         # ==================== STEP 1: Gather All Data ====================
@@ -224,8 +223,6 @@ def synthesis_agent(state: AgentState) -> AgentState:
         base_recommendation, base_confidence = calculate_recommendation(
             sentiment_score, fundamentals, risks, news_articles
         )
-        
-        messages.append(f"Synthesis Agent: Quantitative score suggests {base_recommendation}")
         
         # ==================== STEP 3: LLM Refinement ====================
         llm = ChatGroq(
@@ -291,7 +288,9 @@ def synthesis_agent(state: AgentState) -> AgentState:
         final_report.setdefault("confidence", base_confidence)
         final_report.setdefault("key_points", [])
         
-        messages.append(f"Synthesis Agent: Final recommendation - {final_report['recommendation'].upper()}")
+        rec = final_report['recommendation'].replace('_', ' ').title()
+        conf = int(final_report['confidence'] * 100)
+        messages.append(f"✓ Recommendation: {rec} ({conf}% confidence)")
         
         # ==================== STEP 4: Return State Update ====================
         return {

@@ -138,9 +138,8 @@ def sentiment_agent(state: AgentState) -> AgentState:
     ticker = state["ticker"]
     company_name = state.get("company_name", ticker)
     news_articles = state.get("news_articles", [])
-    messages = state.get("messages", [])
     
-    messages.append(f"Sentiment Agent: Analyzing market mood for {ticker}")
+    messages = [f"📊 Analyzing sentiment for {ticker}"]
     
     try:
         # ==================== STEP 1: Summarize News Sentiment ====================
@@ -229,7 +228,9 @@ def sentiment_agent(state: AgentState) -> AgentState:
         
         sentiment_data = json.loads(content)
         
-        messages.append(f"Sentiment Agent: Overall score {sentiment_data.get('overall_score'):.2f}")
+        score = sentiment_data.get('overall_score', 0.0)
+        label = "Bullish" if score > 0.3 else "Bearish" if score < -0.3 else "Neutral"
+        messages.append(f"✓ Sentiment: {score:+.2f} ({label})")
         
         # ==================== STEP 5: Return State Update ====================
         return {

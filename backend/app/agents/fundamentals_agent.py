@@ -53,9 +53,7 @@ def fundamentals_agent(state: AgentState) -> AgentState:
     """
     
     ticker = state["ticker"]
-    messages = state.get("messages", [])
-    
-    messages.append(f"Fundamentals Agent: Fetching data for {ticker}")
+    messages = [f"💰 Fetching fundamentals for {ticker}"]
     
     try:
         # ==================== STEP 1: Fetch Data ====================
@@ -99,7 +97,7 @@ def fundamentals_agent(state: AgentState) -> AgentState:
         
         # Count how many metrics we successfully retrieved
         available_metrics = sum(1 for v in fundamentals.values() if v is not None)
-        messages.append(f"Fundamentals Agent: Retrieved {available_metrics}/11 metrics")
+        messages.append(f"✓ Retrieved {available_metrics}/11 metrics")
         
         # ==================== STEP 4: Return State Update ====================
         return {

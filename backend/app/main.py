@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.models import AnalysisRequest, AnalysisResponse, ErrorResponse
 from app.graph.workflow import run_analysis
 from app.config import settings, validate_settings
+from app.utils.cache import get_cached_analysis, cache_analysis, cache
 from datetime import datetime
 import time
 import logging
@@ -82,7 +83,29 @@ async def startup_event():
     
     logger.info(f"Model: {settings.model_name}")
     logger.info(f"Environment: {settings.environment}")
+    logger.info(f"Cache: In-memory with 10-minute TTL")
     logger.info("=" * 50)
+    
+    # Start background cache cleanup task
+    import asyncio
+    asyncio.create_task(cleanup_cache_periodically())
+
+
+async def cleanup_cache_periodically():
+    """
+    Background task to clean up expired cache entries.
+    
+    Runs every 5 minutes to prevent memory bloat.
+    """
+    import asyncio
+    
+    while True:
+        await asyncio.sleep(300)  # 5 minutes
+        cleaned = cache.cleanup_expired()
+        if cleaned > 0:
+            logger.info(f"Cache cleanup: removed {cleaned} expired entries")
+        stats = cache.stats()
+        logger.debug(f"Cache stats: {stats}")
 
 
 # ==================== ENDPOINTS ====================
@@ -109,12 +132,41 @@ async def health_check():
     """
     api_status = validate_settings()
     
+    # Get cache stats
+    cache_stats = cache.stats()
+    
     return {
         "status": "healthy",
         "timestamp": datetime.now().isoformat(),
         "api_keys": api_status,
         "model": settings.model_name,
+        "cache": cache_stats,
     }
+
+
+@app.post("/cache/clear")
+async def clear_cache():
+    """
+    Clear the analysis cache.
+    
+    Useful for testing or forcing fresh analysis.
+    """
+    cache.clear()
+    logger.info("Cache cleared manually")
+    return {"message": "Cache cleared successfully"}
+
+
+@app.delete("/cache/{ticker}")
+async def invalidate_ticker_cache(ticker: str):
+    """
+    Invalidate cache for a specific ticker.
+    
+    Forces next analysis to be fresh.
+    """
+    from app.utils.cache import invalidate_analysis
+    invalidate_analysis(ticker.upper())
+    logger.info(f"Invalidated cache for {ticker}")
+    return {"message": f"Cache invalidated for {ticker}"}
 
 
 @app.post("/analyze", response_model=AnalysisResponse, responses={400: {"model": ErrorResponse}, 500: {"model": ErrorResponse}})
@@ -154,6 +206,19 @@ async def analyze_company(request: AnalysisRequest):
     """
     
     logger.info(f"Received analysis request for ticker: {request.ticker}")
+    
+    # ==================== CHECK CACHE FIRST ====================
+    cached_result = get_cached_analysis(request.ticker)
+    if cached_result:
+        logger.info(f"Cache HIT for {request.ticker} - returning cached result")
+        # Add cache metadata
+        cached_result["from_cache"] = True
+        cached_result["cache_age_seconds"] = (
+            datetime.now() - datetime.fromisoformat(cached_result["analysis_timestamp"])
+        ).total_seconds()
+        return cached_result
+    
+    logger.info(f"Cache MISS for {request.ticker} - running full analysis")
     
     start_time = time.time()
     
@@ -250,6 +315,12 @@ async def analyze_company(request: AnalysisRequest):
         
         logger.info(f"Analysis completed for {request.ticker} in {processing_time:.2f}s")
         logger.info(f"Recommendation: {response.verdict.recommendation}")
+        
+        # ==================== CACHE THE RESULT ====================
+        # Convert response to dict for caching
+        response_dict = response.model_dump()
+        cache_analysis(request.ticker, response_dict, ttl_minutes=10)
+        logger.info(f"Cached analysis for {request.ticker} (TTL: 10 minutes)")
         
         return response
     

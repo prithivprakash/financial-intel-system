@@ -82,9 +82,8 @@ def risk_agent(state: AgentState) -> AgentState:
     
     ticker = state["ticker"]
     company_name = state.get("company_name", ticker)
-    messages = state.get("messages", [])
     
-    messages.append(f"Risk Agent: Analyzing risks for {ticker}")
+    messages = [f"⚠️  Analyzing risks for {ticker}"]
     
     try:
         # ==================== STEP 1: Gather Context ====================
@@ -170,15 +169,15 @@ def risk_agent(state: AgentState) -> AgentState:
         if not isinstance(risks, list):
             risks = []
         
-        messages.append(f"Risk Agent: Identified {len(risks)} risk(s)")
-        
-        # Log severity breakdown
         if risks:
             severity_counts = {}
             for risk in risks:
                 sev = risk.get("severity", "unknown")
                 severity_counts[sev] = severity_counts.get(sev, 0) + 1
-            messages.append(f"Risk Agent: Severity breakdown - {severity_counts}")
+            severity_str = " ".join([f"{count}{sev[0].upper()}" for sev, count in severity_counts.items()])
+            messages.append(f"✓ Identified {len(risks)} risk(s): {severity_str}")
+        else:
+            messages.append(f"✓ No material risks identified")
         
         # ==================== STEP 3: Return State Update ====================
         return {

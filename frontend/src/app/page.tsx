@@ -93,18 +93,33 @@ export default function Home() {
           </form>
 
           {/* Example Tickers */}
-          <div className="mt-4 flex items-center justify-center gap-2 flex-wrap">
-            <span className="text-sm text-gray-500">Try:</span>
-            {['AAPL', 'TSLA', 'NVDA', 'MSFT', 'GOOGL', 'AMZN'].map((example) => (
-              <button
-                key={example}
-                onClick={() => handleExampleClick(example)}
-                className="px-3 py-1 text-sm bg-white border border-gray-300 rounded-lg hover:border-blue-500 hover:text-blue-600 transition-colors"
-                disabled={loading}
-              >
-                {example}
-              </button>
-            ))}
+          <div className="mt-4 space-y-2">
+            <div className="flex items-center justify-center gap-2 flex-wrap">
+              <span className="text-sm text-gray-500">US Stocks:</span>
+              {['AAPL', 'TSLA', 'NVDA', 'MSFT', 'GOOGL', 'AMZN'].map((example) => (
+                <button
+                  key={example}
+                  onClick={() => handleExampleClick(example)}
+                  className="px-3 py-1 text-sm bg-white border border-gray-300 rounded-lg hover:border-blue-500 hover:text-blue-600 transition-colors"
+                  disabled={loading}
+                >
+                  {example}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center justify-center gap-2 flex-wrap">
+              <span className="text-sm text-gray-500">🇮🇳 Indian Stocks:</span>
+              {['RELIANCE.NS', 'TCS.NS', 'INFY.NS', 'HDFCBANK.NS', 'TATAMOTORS.NS'].map((example) => (
+                <button
+                  key={example}
+                  onClick={() => handleExampleClick(example)}
+                  className="px-3 py-1 text-sm bg-white border border-orange-300 rounded-lg hover:border-orange-500 hover:text-orange-600 transition-colors"
+                  disabled={loading}
+                >
+                  {example}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
